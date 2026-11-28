@@ -127,4 +127,13 @@ void main() {
     expect((await storage.getArticles()).map((a) => a.id), ['new']);
     expect((await storage.getLatestArticles()).map((a) => a.id), ['new']);
   });
+
+  test('매칭 뉴스 키워드 선택은 저장되고, 지운 키워드는 빠진다', () async {
+    final storage = StorageService.instance;
+    await storage.addKeyword('경제');
+    await storage.addKeyword('AI');
+    await storage.setNewsFilter({'경제', 'AI'});
+    await storage.removeKeyword('AI');
+    expect(await storage.getNewsFilter(), {'경제'});
+  });
 }

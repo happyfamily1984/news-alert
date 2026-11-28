@@ -45,6 +45,10 @@ class _NewsListScreenState extends State<NewsListScreen> {
   bool _fetchFailed = false;
   bool _loaded = false;
 
+  /// 등록된 키워드와, 키워드 뉴스에서 골라 볼 키워드 (비어 있으면 전체).
+  List<String> _keywords = [];
+  Set<String> _selected = {};
+
   /// true면 최신 뉴스, false면 키워드 뉴스. null이면 아직 고르지 않음
   /// (키워드 뉴스가 있으면 키워드 뉴스, 없으면 최신 뉴스).
   bool? _showLatestChoice;
@@ -77,8 +81,12 @@ class _NewsListScreenState extends State<NewsListScreen> {
     final latest = await storage.getLatestArticles();
     final readIds = await storage.getReadIds();
     final fetchFailed = await storage.getLastFetchFailed();
+    final keywords = await storage.getKeywords();
+    final selected = await storage.getNewsFilter();
     if (!mounted) return;
     setState(() {
+      _keywords = keywords;
+      _selected = selected;
       _articles = articles;
       _latest = latest;
       _readIds = readIds;
@@ -91,10 +99,33 @@ class _NewsListScreenState extends State<NewsListScreen> {
     }
   }
 
+  /// 키워드 뉴스 중 고른 키워드에 맞는 기사 (아무것도 안 골랐으면 전부).
+  List<MatchedArticle> get _filteredArticles {
+    if (_selected.isEmpty) return _articles;
+    return _articles.where((a) => a.keywords.any(_selected.contains)).toList();
+  }
+
+  int _countFor(String keyword) =>
+      _articles.where((a) => a.keywords.contains(keyword)).length;
+
+  void _toggleKeyword(String keyword) {
+    final next = Set<String>.from(_selected);
+    if (!next.remove(keyword)) next.add(keyword);
+    // 전부 고르면 '전체'와 같으니 비운다.
+    if (next.length == _keywords.length) next.clear();
+    setState(() => _selected = next);
+    StorageService.instance.setNewsFilter(next);
+  }
+
+  void _selectAll() {
+    setState(() => _selected = {});
+    StorageService.instance.setNewsFilter({});
+  }
+
   List<MatchedArticle> get _visible {
     if (_showLatest) return _latest;
     final list = widget.filterKeyword == null
-        ? List<MatchedArticle>.from(_articles)
+        ? List<MatchedArticle>.from(_filteredArticles)
         : _articles
               .where((a) => a.keywords.contains(widget.filterKeyword))
               .toList();
@@ -202,7 +233,7 @@ class _NewsListScreenState extends State<NewsListScreen> {
                     segments: [
                       ButtonSegment(
                         value: false,
-                        label: Text('키워드 뉴스 ${_articles.length}'),
+                        label: Text('키워드 뉴스 ${_filteredArticles.length}'),
                         icon: const Icon(Icons.label_outline),
                       ),
                       const ButtonSegment(
@@ -223,7 +254,19 @@ class _NewsListScreenState extends State<NewsListScreen> {
                     onSelectionChanged: (v) =>
                         setState(() => _showLatestChoice = v.first),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  // 키워드 뉴스에서 볼 키워드 고르기 (여러 개 가능, 선택은 저장된다).
+                  if (!_showLatest && _keywords.length > 1) ...[
+                    _KeywordFilterBar(
+                      keywords: _keywords,
+                      selected: _selected,
+                      countFor: _countFor,
+                      onToggle: _toggleKeyword,
+                      onAll: _selectAll,
+                    ),
+                    const SizedBox(height: 12),
+                  ] else
+                    const SizedBox(height: 4),
                 ],
                 if (_fetchFailed && visible.isNotEmpty) ...[
                   StaleNewsBanner(onRetry: _checking ? null : _checkNow),
@@ -270,7 +313,9 @@ class _NewsListScreenState extends State<NewsListScreen> {
       const SizedBox(height: 20),
       Text(
         widget.filterKeyword == null
-            ? '아직 키워드와 맞는 뉴스가 없어요.'
+            ? (_selected.isEmpty
+                  ? '아직 키워드와 맞는 뉴스가 없어요.'
+                  : '고른 키워드(${_selected.join(', ')}) 뉴스가 아직 없어요.')
             : '‘${widget.filterKeyword}’ 뉴스가 아직 없어요.',
         textAlign: TextAlign.center,
         style: AppTextStyles.emptyTitle(brightness),
@@ -292,5 +337,80 @@ class _NewsListScreenState extends State<NewsListScreen> {
         ),
       ],
     ];
+  }
+}
+
+/// 매칭 뉴스의 키워드 고르기 줄: '전체' + 키워드별 칩(기사 수). 가로로 넘긴다.
+class _KeywordFilterBar extends StatelessWidget {
+  final List<String> keywords;
+  final Set<String> selected;
+  final int Function(String) countFor;
+  final ValueChanged<String> onToggle;
+  final VoidCallback onAll;
+
+  const _KeywordFilterBar({
+    required this.keywords,
+    required this.selected,
+    required this.countFor,
+    required this.onToggle,
+    required this.onAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    Widget chip({
+      required String label,
+      required bool on,
+      required VoidCallback onTap,
+    }) {
+      // FilterChip은 웹에서 한글 글꼴이 늦게 로드되면 폭을 다시 재지 않아 글자가
+      // 잘려 보였다. 둥근 상자 + 글자로 직접 그린다.
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Material(
+          color: on
+              ? AppColors.primary(brightness)
+              : AppColors.surface(brightness),
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: on
+                  ? AppColors.primary(brightness)
+                  : AppColors.border(brightness),
+            ),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                label,
+                style: AppTextStyles.tag(brightness).copyWith(
+                  color: on
+                      ? AppColors.onPrimary(brightness)
+                      : AppColors.textPrimary(brightness),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip(label: '전체', on: selected.isEmpty, onTap: onAll),
+          for (final k in keywords)
+            chip(
+              label: '$k ${countFor(k)}',
+              on: selected.contains(k),
+              onTap: () => onToggle(k),
+            ),
+        ],
+      ),
+    );
   }
 }

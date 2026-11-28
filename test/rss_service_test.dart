@@ -50,4 +50,16 @@ void main() {
     expect(items.single.title, '반도체 수출 사상 최대');
     expect(items.single.description, isEmpty);
   });
+
+  test('구글 뉴스의 섹션 페이지(제목이 너무 짧은 항목)는 기사로 보지 않는다', () {
+    const body = '''<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<item><title>경제 - MBC 뉴스</title><link>https://news.google.com/a</link>
+<pubDate>Sun, 29 Nov 2026 07:25:00 GMT</pubDate></item>
+<item><title>코스피 2% 넘게 올라 - MBC 뉴스</title><link>https://news.google.com/b</link>
+<pubDate>Sun, 29 Nov 2026 07:20:00 GMT</pubDate></item>
+</channel></rss>''';
+    final items = RssService.parse(body, _feed('MBC'));
+    expect(items.map((i) => i.title), ['코스피 2% 넘게 올라']);
+  });
 }

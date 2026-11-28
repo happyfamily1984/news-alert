@@ -164,6 +164,9 @@ class RssService {
               ),
             );
       if (title.isEmpty || link.isEmpty) continue;
+      // 구글 뉴스에는 기사가 아니라 언론사 섹션 페이지('경제 - MBC 뉴스')가 섞여
+      // 들어온다. 꼬리말을 떼면 '경제'처럼 너무 짧은 제목은 기사로 보지 않는다.
+      if (title.runes.length < 5) continue;
 
       // 발행일을 못 읽으면 가져온 시각으로 둔다 (날짜 없는 기사가 빠지지 않게).
       final pubDate = parseRssDate(pubDateRaw) ?? DateTime.now();

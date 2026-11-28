@@ -369,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 }
 
 /// 플레이스토어 등록정보에도 같은 주소를 쓴다 (docs/privacy-policy.md).
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.2.0';
 const String kContactEmail = 'happyfamily1984.3@gmail.com';
 const String kContactWebsite =
     'https://happyfamily1984.github.io/jihan-distribution/';

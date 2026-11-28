@@ -283,6 +283,21 @@ class StorageService {
     await prefs.setBool(_batteryAskedKey, true);
   }
 
+  static const String _newsFilterKey = 'news_filter_keywords';
+
+  /// 매칭 뉴스 탭에서 고른 키워드 (비어 있으면 전체). 지워진 키워드는 빼고 돌려준다.
+  Future<Set<String>> getNewsFilter() async {
+    final prefs = await _store;
+    final saved = prefs.getStringList(_newsFilterKey) ?? const <String>[];
+    final keywords = (await getKeywords()).toSet();
+    return saved.where(keywords.contains).toSet();
+  }
+
+  Future<void> setNewsFilter(Set<String> keywords) async {
+    final prefs = await _store;
+    await prefs.setStringList(_newsFilterKey, keywords.toList());
+  }
+
   /// 'system' | 'light' | 'dark'
   Future<String> getThemeMode() async {
     final prefs = await _store;
