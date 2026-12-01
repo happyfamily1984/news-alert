@@ -283,6 +283,60 @@ class StorageService {
     await prefs.setBool(_batteryAskedKey, true);
   }
 
+  static const String _dedupeKey = 'notify_dedupe_same_story';
+  static const String _notifiedKey = 'notified_titles';
+
+  /// 같은 소식(여러 언론사의 비슷한 제목)은 알림을 한 번만 보낼지. 기본 켜짐.
+  Future<bool> getNotifyDedupe() async {
+    final prefs = await _store;
+    return prefs.getBool(_dedupeKey) ?? true;
+  }
+
+  Future<void> setNotifyDedupe(bool value) async {
+    final prefs = await _store;
+    await prefs.setBool(_dedupeKey, value);
+  }
+
+  /// 알림을 보낸 기사 제목 (같은 소식 판별용). [within] 안의 것만 돌려준다.
+  Future<List<String>> getRecentNotifiedTitles({
+    Duration within = const Duration(hours: 24),
+  }) async {
+    final prefs = await _store;
+    final cutoff = DateTime.now().subtract(within);
+    final titles = <String>[];
+    for (final raw in prefs.getStringList(_notifiedKey) ?? const <String>[]) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        final at = DateTime.parse(m['at'] as String);
+        if (at.isAfter(cutoff)) titles.add(m['t'] as String);
+      } catch (_) {}
+    }
+    return titles;
+  }
+
+  /// 알림 보낸 제목을 기록한다. 24시간 지난 것은 지우고 최대 300개만 둔다.
+  Future<void> addNotifiedTitles(List<String> titles) async {
+    if (titles.isEmpty) return;
+    final prefs = await _store;
+    final now = DateTime.now();
+    final cutoff = now.subtract(const Duration(hours: 24));
+    final kept = <String>[];
+    for (final raw in prefs.getStringList(_notifiedKey) ?? const <String>[]) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        if (DateTime.parse(m['at'] as String).isAfter(cutoff)) kept.add(raw);
+      } catch (_) {}
+    }
+    final added = titles.map(
+      (t) => jsonEncode({'t': t, 'at': now.toIso8601String()}),
+    );
+    final all = [...kept, ...added];
+    await prefs.setStringList(
+      _notifiedKey,
+      all.length > 300 ? all.sublist(all.length - 300) : all,
+    );
+  }
+
   static const String _newsFilterKey = 'news_filter_keywords';
 
   /// 매칭 뉴스 탭에서 고른 키워드 (비어 있으면 전체). 지워진 키워드는 빼고 돌려준다.

@@ -216,6 +216,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                         onChanged: settings.setNotifyNewOnly,
                       ),
                       const _Divider(),
+                      _SwitchRow(
+                        icon: Icons.layers_outlined,
+                        title: '같은 소식은 한 번만 알림',
+                        subtitle: '여러 언론사의 같은 소식은 처음 하나만 알려요',
+                        value: settings.notifyDedupe,
+                        onChanged: settings.setNotifyDedupe,
+                      ),
+                      const _Divider(),
                       _ActionRow(
                         icon: Icons.receipt_long,
                         title: '알림 테스트',
@@ -369,7 +377,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 }
 
 /// 플레이스토어 등록정보에도 같은 주소를 쓴다 (docs/privacy-policy.md).
-const String kAppVersion = '1.2.0';
+const String kAppVersion = '1.3.0';
 const String kContactEmail = 'happyfamily1984.3@gmail.com';
 const String kContactWebsite =
     'https://happyfamily1984.github.io/jihan-distribution/';

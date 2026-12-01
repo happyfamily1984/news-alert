@@ -1,5 +1,6 @@
 import '../models/matched_article.dart';
 import '../utils/keyword_match.dart';
+import '../utils/story_similarity.dart';
 import 'notification_service.dart';
 import 'rss_service.dart';
 import 'storage_service.dart';
@@ -47,6 +48,25 @@ class NewsCheckService {
       picked.addAll(list.take(perSource));
     }
     picked.sort((a, b) => b.pubDate.compareTo(a.pubDate));
+    return picked;
+  }
+
+  /// 알림 보낼 기사를 고른다: 최근 24시간 안에 알린 소식([alreadyNotified])이나
+  /// 이번에 이미 고른 기사와 같은 소식이면 건너뛴다. 최대 [max]건.
+  /// 건너뛴 기사도 목록에는 그대로 남는다.
+  static List<MatchedArticle> pickDistinctStories(
+    List<MatchedArticle> candidates, {
+    List<String> alreadyNotified = const [],
+    int max = 5,
+  }) {
+    final seen = List<String>.from(alreadyNotified);
+    final picked = <MatchedArticle>[];
+    for (final article in candidates) {
+      if (picked.length >= max) break;
+      if (seen.any((t) => isSameStory(t, article.title))) continue;
+      picked.add(article);
+      seen.add(article.title);
+    }
     return picked;
   }
 
@@ -154,7 +174,16 @@ class NewsCheckService {
         final targets = (newOnly ? newOnes : freshList)
             .where((a) => a.pubDate.isAfter(cutoff))
             .toList();
-        final limited = targets.length > 5 ? targets.sublist(0, 5) : targets;
+        final dedupe = await storage.getNotifyDedupe();
+        final limited = dedupe
+            ? pickDistinctStories(
+                targets,
+                alreadyNotified: await storage.getRecentNotifiedTitles(),
+              )
+            : (targets.length > 5 ? targets.sublist(0, 5) : targets);
+        if (dedupe) {
+          await storage.addNotifiedTitles(limited.map((a) => a.title).toList());
+        }
         for (final article in limited) {
           await NotificationService.instance.showNewsNotification(
             id: article.id.hashCode & 0x7fffffff,

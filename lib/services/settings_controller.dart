@@ -10,6 +10,7 @@ class SettingsController extends ChangeNotifier {
   bool notificationsEnabled = true;
   int checkIntervalMinutes = 15;
   bool notifyNewOnly = true;
+  bool notifyDedupe = true;
   Set<String> enabledSources = RssService.sourceNames;
 
   bool _loaded = false;
@@ -26,6 +27,7 @@ class SettingsController extends ChangeNotifier {
     notificationsEnabled = await storage.getNotificationsEnabled();
     checkIntervalMinutes = await storage.getCheckIntervalMinutes();
     notifyNewOnly = await storage.getNotifyNewOnly();
+    notifyDedupe = await storage.getNotifyDedupe();
     enabledSources = await storage.getEnabledSources();
     _loaded = true;
     notifyListeners();
@@ -53,6 +55,12 @@ class SettingsController extends ChangeNotifier {
     await StorageService.instance.setCheckIntervalMinutes(value);
     // 주기가 바뀌면 백그라운드 작업을 다시 등록한다.
     await registerPeriodicCheck();
+    notifyListeners();
+  }
+
+  Future<void> setNotifyDedupe(bool value) async {
+    notifyDedupe = value;
+    await StorageService.instance.setNotifyDedupe(value);
     notifyListeners();
   }
 

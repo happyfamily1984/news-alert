@@ -3,9 +3,10 @@
 키워드를 등록하면 국내 언론사 RSS에서 해당 키워드 기사가 올라올 때 알림을 주는 Flutter 안드로이드 앱.
 패키지명 `com.happyfamily.newsalarm` (플레이스토어 등록, 바꿀 수 없음). 사용자 답변은 항상 한국어.
 
-## 현재 상태 (2026-11-28)
+## 현재 상태 (2026-12-01)
 
-- 최신 버전 **1.2.0 (버전 코드 18)**: 매칭 뉴스 키워드 고르기. main = 출시 코드. 다음 업로드는 버전 코드 **19 이상**.
+- 최신 버전 **1.3.0 (버전 코드 19)**: 같은 소식 알림 한 번만(기본 켜짐). main = 출시 코드. 다음 업로드는 버전 코드 **20 이상**.
+  (1.2.0(18): 매칭 뉴스 키워드 고르기)
   (1.1.0(17)은 심사 대응판. 플레이 심사 결과는 사용자에게 확인)
 - 플레이스토어: **조직 계정**(비공개 테스트 12명·14일 조건 없음, 바로 프로덕션).
   - 1.0.0(16) 심사에서 "뉴스 및 잡지 정책 위반"으로 거부됨
@@ -31,6 +32,9 @@
   - 응답은 UTF-8로 직접 디코딩(동아는 헤더에 문자셋이 없음).
 - `lib/utils/rss_date.dart` — 발행일 파서. `+0900`/`+0000`/`GMT`/ISO 지원.
   (예전 `HttpDate.parse`는 GMT만 읽어 연합·조선 발행일이 '가져온 시각'으로 잘못 나왔다)
+- `lib/utils/story_similarity.dart` — 같은 소식 판별(두 글자 조각, 60%·9개). 알림 보낼 때
+  최근 24시간 알린 제목과 비교해 겹치면 알림만 건너뛴다(`NewsCheckService.pickDistinctStories`).
+  기준을 바꾸면 실제 피드로 잘못 묶이는 쌍을 꼭 점검할 것(50%·8개는 다른 사람 기사를 묶었다).
 - `lib/utils/keyword_match.dart` — 한글은 포함 비교, 영문·숫자 키워드는 단어 경계 비교('AI'≠'KORAIL').
 - `lib/services/news_check_service.dart` — 수집→최신 뉴스 저장(언론사별 최대 10건)→키워드 매칭→저장→알림.
   `CheckResult.allFailed`면 기존 목록을 건드리지 않는다. 수동 확인과 백그라운드가 같은 로직.
@@ -45,7 +49,7 @@
 ## 빌드·테스트
 
 - Flutter **3.32.0** 고정(CI와 같게), compileSdk·targetSdk **36**, minSdk 26, AGP 8.9.1, Gradle 8.11.1, NDK 27.0.12077973.
-- `flutter analyze --no-fatal-infos`, `flutter test` (27건). CI(`.github/workflows/build-apk.yml`)도 같은 순서.
+- `flutter analyze --no-fatal-infos`, `flutter test` (33건). CI(`.github/workflows/build-apk.yml`)도 같은 순서.
 - 클라우드 컨테이너에서 처음부터 빌드하려면:
   ```
   # Flutter

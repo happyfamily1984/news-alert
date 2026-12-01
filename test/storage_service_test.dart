@@ -136,4 +136,19 @@ void main() {
     await storage.removeKeyword('AI');
     expect(await storage.getNewsFilter(), {'경제'});
   });
+
+  test('같은 소식 한 번만 알림은 처음부터 켜져 있다', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await StorageService.instance.getNotifyDedupe(), isTrue);
+  });
+
+  test('알림 보낸 제목은 24시간만 기억한다', () async {
+    final old = DateTime.now().subtract(const Duration(hours: 25));
+    SharedPreferences.setMockInitialValues({
+      'notified_titles': ['{"t":"어제 소식","at":"${old.toIso8601String()}"}'],
+    });
+    final storage = StorageService.instance;
+    await storage.addNotifiedTitles(['오늘 소식']);
+    expect(await storage.getRecentNotifiedTitles(), ['오늘 소식']);
+  });
 }

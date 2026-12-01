@@ -126,4 +126,28 @@ void main() {
     expect(picked.where((x) => x.source == '연합뉴스'), hasLength(10));
     expect(picked.last.id, 'k1');
   });
+
+  test('같은 소식은 알림을 한 번만: 최근 알린 소식·이번에 고른 소식과 겹치면 건너뛴다', () {
+    MatchedArticle a(String id, String source, String title) => MatchedArticle(
+      id: id,
+      title: title,
+      link: 'https://example.com/$id',
+      pubDate: DateTime.now(),
+      description: '',
+      keywords: const ['속보'],
+      fetchedAt: DateTime.now(),
+      source: source,
+    );
+    final candidates = [
+      a('1', 'YTN', "[속보] 법관회의 '사법부 독립' 안건 현장발의…논의 시작"),
+      a('2', 'KBS', '[속보] 이 대통령 “가석방 없는 무기형 도입 신속 추진”'),
+      a('3', '중앙일보', '[속보] 李대통령 “흉악범 영구격리 ‘가석방 없는 무기형’ 신속 추진”'),
+      a('4', '연합뉴스', "[속보] '부정행위자 최대 10년 응시정지 법안', 올 수능에도 소급적용"),
+    ];
+    final picked = NewsCheckService.pickDistinctStories(
+      candidates,
+      alreadyNotified: const ["'부정행위자 최대 10년 응시정지 법안' 올 수능에도 소급적용(종합)"],
+    );
+    expect(picked.map((x) => x.id), ['1', '2']);
+  });
 }
